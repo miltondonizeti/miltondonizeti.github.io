@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Auto Foto por QR</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <style>
+    body { margin: 0; padding: 0; background: black; overflow: hidden; }
+    #video, #canvas { display: none; }
+    #preview { width: 100vw; height: 100vh; object-fit: cover; }
+  </style>
+</head>
+<body>
+  <video id="video" playsinline></video>
+  <canvas id="canvas"></canvas>
+  <img id="preview" style="display:none;">
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const preview = document.getElementById('preview');
+
+    // Ajusta canvas ao tamanho do vídeo
+    function setupCanvas() {
+      const w = video.videoWidth || 640;
+      const h = video.videoHeight || 480;
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    // Inicia a câmera
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      .then(stream => {
+        video.srcObject = stream;
+        video.play();
+        video.addEventListener('loadedmetadata', setupCanvas);
+        requestAnimationFrame(detectQR);
+      })
+      .catch(err => {
+        alert('Erro ao acessar a câmera: ' + err.message);
+      });
+
+    function detectQR() {
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        setupCanvas();
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, canvas.width, canvas.height);
+
+        if (code && code.data === "AUTO_SNAP") {
+          // Captura o frame atual como "foto"
+          preview.src = canvas.toDataURL("image/png");
+          preview.style.display = "block";
+          video.style.display = "none";
+
+          // Opcional: baixar automaticamente
+          const link = document.createElement('a');
+          link.download = 'foto_qr.png';
+          link.href = preview.src;
+          link.click();
+
+          // Parar a câmera
+          const tracks = video.srcObject.getTracks();
+          tracks.forEach(track => track.stop());
+          return;
+        }
+      }
+      requestAnimationFrame(detectQR);
+    }
+  </script>
+</body>
+</html>
